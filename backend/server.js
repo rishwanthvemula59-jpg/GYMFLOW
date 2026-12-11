@@ -32,6 +32,29 @@ const appConfig = loadStartupConfig();
 app.use(express.json());
 app.use(activityLogger);
 
+// Ensure SQLite and MongoDB are connected before any route runs on Vercel serverless
+let dbInitialized = false;
+async function ensureDatabases() {
+  if (dbInitialized) return;
+  if (!process.env.JWT_SECRET) {
+    throw new Error("JWT_SECRET is missing in environment variables");
+  }
+  await initSqlite();
+  await connectMongoDB();
+  dbInitialized = true;
+}
+
+if (process.env.VERCEL) {
+  app.use(async (req, res, next) => {
+    try {
+      await ensureDatabases();
+      next();
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+}
+
 // Module 1 — Express basics, JSON responses, date endpoint, and sendFile()
 app.get("/api/health", (req, res) => {
   res.status(200).json({
@@ -98,28 +121,7 @@ if (fs.existsSync(frontendIndexPath)) {
   });
 }
 
-// Connect databases before starting Express server
-let dbInitialized = false;
-async function ensureDatabases() {
-  if (dbInitialized) return;
-  if (!process.env.JWT_SECRET) {
-    throw new Error("JWT_SECRET is missing in environment variables");
-  }
-  await initSqlite();
-  await connectMongoDB();
-  dbInitialized = true;
-}
-
-if (process.env.VERCEL) {
-  app.use(async (req, res, next) => {
-    try {
-      await ensureDatabases();
-      next();
-    } catch (error) {
-      res.status(500).json({ success: false, message: error.message });
-    }
-  });
-} else {
+if (!process.env.VERCEL) {
   ensureDatabases()
     .then(() => {
       app.listen(PORT, () => {
