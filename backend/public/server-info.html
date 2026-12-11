@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GymFlow API Server Info</title>
+    <style>
+      body {
+        font-family: Inter, Arial, sans-serif;
+        background-color: #f8fafc;
+        color: #0f172a;
+        margin: 0;
+        padding: 40px 20px;
+      }
+      .card {
+        max-width: 720px;
+        margin: 0 auto;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 28px;
+      }
+      h1 {
+        margin-top: 0;
+        font-size: 24px;
+        color: #1e293b;
+      }
+      p {
+        color: #475569;
+        line-height: 1.6;
+      }
+      ul {
+        padding-left: 20px;
+        color: #334155;
+      }
+      code {
+        background: #f1f5f9;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>GymFlow Express.js Backend Server</h1>
+      <p>
+        This static HTML page is served directly by Express using
+        <code>response.sendFile()</code> (Syllabus Module 1).
+      </p>
+      <ul>
+        <li>Health Endpoint: <code>GET /api/health</code></li>
+        <li>Server Date Endpoint: <code>GET /api/date</code></li>
+        <li>Authentication Endpoints: <code>/api/auth/*</code></li>
+        <li>Member Management Endpoints: <code>/api/members/*</code></li>
+        <li>Membership Plan Endpoints (SQLite): <code>/api/plans/*</code></li>
+        <li>Membership Endpoints: <code>/api/memberships/*</code></li>
+        <li>Attendance Endpoints: <code>/api/attendance/*</code></li>
+        <li>Payment Endpoints: <code>/api/payments/*</code></li>
+        <li>Dashboard &amp; Report Endpoints: <code>/api/dashboard/*</code>, <code>/api/reports/*</code></li>
+      </ul>
+    </div>
+  </body>
+</html>

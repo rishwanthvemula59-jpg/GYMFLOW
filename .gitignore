@@ -1,0 +1,12 @@
+node_modules/
+.env
+backend/.env
+backend/node_modules/
+frontend/node_modules/
+frontend/dist/
+backend/database/*.db
+backend/reports/*.txt
+backend/reports/*.csv
+backend/logs/*.log
+backend/config/gym-config.json
+.DS_Store

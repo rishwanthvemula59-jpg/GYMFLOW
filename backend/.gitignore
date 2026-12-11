@@ -1,0 +1,8 @@
+node_modules/
+.env
+database/*.db
+database/*.db-journal
+reports/*.txt
+reports/*.csv
+logs/*.log
+config/gym-config.json
