@@ -1,7 +1,9 @@
 const path = require("path");
 const { getKolkataDateString, evaluateMembership } = require("./calculateExpiry");
 
-const REPORTS_DIR = path.resolve(__dirname, "..", "reports");
+const REPORTS_DIR = process.env.VERCEL
+  ? path.resolve("/tmp", "gymflow-reports")
+  : path.resolve(__dirname, "..", "reports");
 const VALID_FILENAME_REGEX = /^[a-zA-Z0-9_-]+\.(txt|csv)$/;
 
 /**

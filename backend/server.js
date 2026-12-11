@@ -99,22 +99,37 @@ if (fs.existsSync(frontendIndexPath)) {
 }
 
 // Connect databases before starting Express server
-async function startServer() {
-  try {
-    if (!process.env.JWT_SECRET) {
-      throw new Error("JWT_SECRET is missing in backend/.env");
-    }
-
-    await initSqlite();
-    await connectMongoDB();
-
-    app.listen(PORT, () => {
-      console.log(`GymFlow server running on http://localhost:${PORT}`);
-    });
-  } catch (error) {
-    console.error("Failed to start GymFlow server:", error.message);
-    process.exit(1);
+let dbInitialized = false;
+async function ensureDatabases() {
+  if (dbInitialized) return;
+  if (!process.env.JWT_SECRET) {
+    throw new Error("JWT_SECRET is missing in environment variables");
   }
+  await initSqlite();
+  await connectMongoDB();
+  dbInitialized = true;
 }
 
-startServer();
+if (process.env.VERCEL) {
+  app.use(async (req, res, next) => {
+    try {
+      await ensureDatabases();
+      next();
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+} else {
+  ensureDatabases()
+    .then(() => {
+      app.listen(PORT, () => {
+        console.log(`GymFlow server running on http://localhost:${PORT}`);
+      });
+    })
+    .catch((error) => {
+      console.error("Failed to start GymFlow server:", error.message);
+      process.exit(1);
+    });
+}
+
+module.exports = app;

@@ -1,7 +1,9 @@
 const fs = require("fs");
 const path = require("path");
 
-const CONFIG_PATH = path.join(__dirname, "gym-config.json");
+const CONFIG_PATH = process.env.VERCEL
+  ? path.join("/tmp", "gym-config.json")
+  : path.join(__dirname, "gym-config.json");
 
 const DEFAULT_CONFIG = {
   gymName: "GymFlow Fitness Center",

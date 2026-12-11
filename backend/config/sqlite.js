@@ -3,7 +3,9 @@ const fs = require("fs");
 const sqlite3 = require("sqlite3");
 const { open } = require("sqlite");
 
-const DB_DIR = path.join(__dirname, "..", "database");
+const DB_DIR = process.env.VERCEL
+  ? path.join("/tmp", "gymflow-db")
+  : path.join(__dirname, "..", "database");
 const DB_PATH = path.join(DB_DIR, "gym.db");
 
 let dbInstance = null;

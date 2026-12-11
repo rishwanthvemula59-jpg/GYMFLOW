@@ -2,7 +2,9 @@ const fs = require("fs");
 const path = require("path");
 const { getKolkataTimestampString } = require("../utils/calculateExpiry");
 
-const LOGS_DIR = path.join(__dirname, "..", "logs");
+const LOGS_DIR = process.env.VERCEL
+  ? path.join("/tmp", "gymflow-logs")
+  : path.join(__dirname, "..", "logs");
 const LOG_FILE_PATH = path.join(LOGS_DIR, "activity.log");
 
 /**
