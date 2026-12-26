@@ -2,7 +2,7 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const { isValidEmail, isValidMobile } = require("../utils/validators");
-const { sendTwilioSms } = require("../utils/sendSms");
+const { sendEmail } = require("../utils/sendEmail");
 
 function sanitizeUser(user) {
   return {
@@ -269,39 +269,25 @@ async function updateProfile(req, res) {
 }
 
 /**
- * Helper to find either a member by mobile or the admin/owner when mobile matches ADMIN_MOBILE.
- */
-async function findUserForOtp(mobile) {
-  const cleanMobile = String(mobile || "").trim();
-  const envAdminMobile = (process.env.ADMIN_MOBILE || "").replace(/^\+91/, "").trim();
-
-  let user = await User.findOne({ mobile: cleanMobile });
-  if (!user && envAdminMobile && cleanMobile === envAdminMobile) {
-    user = await User.findOne({ role: "admin" });
-  }
-  return user;
-}
-
-/**
  * POST /api/auth/forgot-password
- * Sends a 6-digit OTP to any registered user's (member or owner) 10-digit mobile number.
+ * Sends a 6-digit OTP to any registered user's (member or owner) email address.
  */
 async function forgotPassword(req, res) {
   try {
-    const { mobile } = req.body;
+    const { email } = req.body;
 
-    if (!isValidMobile(mobile)) {
+    if (!isValidEmail(email)) {
       return res.status(400).json({
         success: false,
-        message: "Please enter a valid 10-digit mobile number.",
+        message: "Please enter a valid email address.",
       });
     }
 
-    const user = await findUserForOtp(mobile);
+    const user = await User.findOne({ email: email.trim().toLowerCase() });
     if (!user) {
       return res.status(404).json({
         success: false,
-        message: "No account found with this mobile number.",
+        message: "No account found with this email address.",
       });
     }
 
@@ -317,40 +303,37 @@ async function forgotPassword(req, res) {
     user.resetOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
     await user.save();
 
-    await sendTwilioSms(
-      mobile.trim(),
-      `Your GymFlow password reset OTP is ${otp}. Valid for 10 minutes.`
-    );
-
-    if (process.env.TWILIO_TEMPLATE_BODY) {
-      console.log(`[TWILIO] OTP for ${mobile.trim()}: ${otp}`);
-    }
+    await sendEmail({
+      to: user.email,
+      subject: "GymFlow — Password Reset OTP",
+      text: `Hello ${user.name},\n\nYour GymFlow password reset OTP is: ${otp}\n\nThis OTP is valid for 10 minutes. If you did not request this, please ignore this email.`,
+    });
 
     return res.status(200).json({
       success: true,
-      message: "OTP sent to your registered mobile number.",
+      message: "OTP sent to your registered email address.",
     });
   } catch (error) {
     console.error("Forgot password error:", error.message);
     return res.status(error.statusCode || 500).json({
       success: false,
-      message: error.message || "Unable to send OTP.",
+      message: error.message || "Unable to send OTP email.",
     });
   }
 }
 
 /**
  * POST /api/auth/reset-password
- * Verifies the 6-digit OTP for the given mobile number and updates the password.
+ * Verifies the 6-digit OTP for the given email address and updates the password.
  */
 async function resetPassword(req, res) {
   try {
-    const { mobile, otp, newPassword, confirmPassword } = req.body;
+    const { email, otp, newPassword, confirmPassword } = req.body;
 
-    if (!isValidMobile(mobile)) {
+    if (!isValidEmail(email)) {
       return res.status(400).json({
         success: false,
-        message: "Please enter a valid 10-digit mobile number.",
+        message: "Please enter a valid email address.",
       });
     }
 
@@ -375,7 +358,7 @@ async function resetPassword(req, res) {
       });
     }
 
-    const user = await findUserForOtp(mobile);
+    const user = await User.findOne({ email: email.trim().toLowerCase() });
     if (!user || !user.resetOtpHash || !user.resetOtpExpiresAt) {
       return res.status(400).json({
         success: false,

@@ -7,7 +7,7 @@ export default function ForgotPassword() {
   const navigate = useNavigate();
 
   const [step, setStep] = useState(1);
-  const [mobile, setMobile] = useState("");
+  const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -21,8 +21,8 @@ export default function ForgotPassword() {
     setError("");
     setSuccess("");
 
-    if (!/^[0-9]{10}$/.test(mobile.trim())) {
-      setError("Please enter a valid 10-digit mobile number.");
+    if (!email.trim() || !email.includes("@")) {
+      setError("Please enter a valid registered email address.");
       return;
     }
 
@@ -30,7 +30,7 @@ export default function ForgotPassword() {
     try {
       const res = await apiRequest("/api/auth/forgot-password", {
         method: "POST",
-        body: JSON.stringify({ mobile: mobile.trim() }),
+        body: JSON.stringify({ email: email.trim() }),
       });
       setSuccess(res.message);
       setStep(2);
@@ -64,7 +64,7 @@ export default function ForgotPassword() {
       const res = await apiRequest("/api/auth/reset-password", {
         method: "POST",
         body: JSON.stringify({
-          mobile: mobile.trim(),
+          email: email.trim(),
           otp: otp.trim(),
           newPassword,
           confirmPassword,
@@ -97,8 +97,8 @@ export default function ForgotPassword() {
           <h1>Reset Password</h1>
           <p className="text-small">
             {step === 1
-              ? "Enter your registered 10-digit mobile number (Member or Owner) to receive an OTP."
-              : "Enter the 6-digit OTP and set a new password."}
+              ? "Enter your registered email address (Member or Owner) to receive a 6-digit OTP."
+              : "Enter the 6-digit OTP sent to your email and set a new password."}
           </p>
 
           <ErrorMessage message={error} />
@@ -107,17 +107,16 @@ export default function ForgotPassword() {
           {step === 1 ? (
             <form onSubmit={handleSendOtp}>
               <div className="form-group">
-                <label className="form-label" htmlFor="fp-mobile">
-                  Registered Mobile Number
+                <label className="form-label" htmlFor="fp-email">
+                  Registered Email Address
                 </label>
                 <input
-                  id="fp-mobile"
-                  type="tel"
+                  id="fp-email"
+                  type="email"
                   className="form-control"
-                  maxLength={10}
-                  value={mobile}
-                  onChange={(e) => setMobile(e.target.value)}
-                  placeholder="9876543210"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
                   required
                 />
               </div>
@@ -127,7 +126,7 @@ export default function ForgotPassword() {
                 style={{ width: "100%" }}
                 disabled={submitting}
               >
-                {submitting ? "Sending OTP..." : "Send OTP via SMS"}
+                {submitting ? "Sending OTP..." : "Send OTP via Email"}
               </button>
             </form>
           ) : (
@@ -188,7 +187,7 @@ export default function ForgotPassword() {
                     setSuccess("");
                   }}
                 >
-                  Change Mobile
+                  Change Email
                 </button>
                 <button
                   type="submit"
