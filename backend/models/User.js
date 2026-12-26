@@ -35,6 +35,14 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    resetOtpHash: {
+      type: String,
+      default: null,
+    },
+    resetOtpExpiresAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,

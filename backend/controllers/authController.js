@@ -2,6 +2,7 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const { isValidEmail, isValidMobile } = require("../utils/validators");
+const { sendTwilioSms } = require("../utils/sendSms");
 
 function sanitizeUser(user) {
   return {
@@ -267,10 +268,131 @@ async function updateProfile(req, res) {
   }
 }
 
+/**
+ * POST /api/auth/forgot-password
+ * Sends a 6-digit OTP to the owner's mobile number configured in .env (ADMIN_MOBILE).
+ */
+async function forgotPassword(req, res) {
+  try {
+    const ownerMobile = (process.env.ADMIN_MOBILE || process.env.TWILIO_PHONE_NUMBER || "").trim();
+    if (!ownerMobile) {
+      return res.status(503).json({
+        success: false,
+        message: "ADMIN_MOBILE is not configured in backend/.env.",
+      });
+    }
+
+    const admin = await User.findOne({ role: "admin" });
+    if (!admin) {
+      return res.status(404).json({
+        success: false,
+        message: "Owner/Admin account not found.",
+      });
+    }
+
+    const otp = String(Math.floor(100000 + Math.random() * 900000));
+    admin.resetOtpHash = await bcrypt.hash(otp, 10);
+    admin.resetOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    await admin.save();
+
+    await sendTwilioSms(
+      ownerMobile,
+      `Your GymFlow Owner password reset OTP is ${otp}. Valid for 10 minutes.`
+    );
+
+    if (process.env.TWILIO_TEMPLATE_BODY) {
+      console.log(`[TWILIO] Owner OTP (${ownerMobile}): ${otp}`);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "OTP sent to the owner's configured mobile number.",
+    });
+  } catch (error) {
+    console.error("Forgot password error:", error.message);
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || "Unable to send OTP.",
+    });
+  }
+}
+
+/**
+ * POST /api/auth/reset-password
+ * Verifies the 6-digit OTP and updates the Owner/Admin password.
+ */
+async function resetPassword(req, res) {
+  try {
+    const { otp, newPassword, confirmPassword } = req.body;
+
+    if (!otp || !/^[0-9]{6}$/.test(String(otp).trim())) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter the 6-digit OTP.",
+      });
+    }
+
+    if (!newPassword || String(newPassword).length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: "New password must be at least 6 characters long.",
+      });
+    }
+
+    if (confirmPassword !== undefined && newPassword !== confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "New password and confirm password do not match.",
+      });
+    }
+
+    const admin = await User.findOne({ role: "admin" });
+    if (!admin || !admin.resetOtpHash || !admin.resetOtpExpiresAt) {
+      return res.status(400).json({
+        success: false,
+        message: "No active OTP request found. Please request a new OTP.",
+      });
+    }
+
+    if (new Date() > new Date(admin.resetOtpExpiresAt)) {
+      return res.status(400).json({
+        success: false,
+        message: "OTP has expired. Please request a new OTP.",
+      });
+    }
+
+    const isOtpValid = await bcrypt.compare(String(otp).trim(), admin.resetOtpHash);
+    if (!isOtpValid) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid OTP. Please check and try again.",
+      });
+    }
+
+    admin.password = await bcrypt.hash(newPassword, 10);
+    admin.resetOtpHash = null;
+    admin.resetOtpExpiresAt = null;
+    await admin.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Owner password reset successful. You can now log in.",
+    });
+  } catch (error) {
+    console.error("Reset password error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to reset password.",
+    });
+  }
+}
+
 module.exports = {
   register,
   login,
   getProfile,
   updateProfile,
+  forgotPassword,
+  resetPassword,
   sanitizeUser,
 };

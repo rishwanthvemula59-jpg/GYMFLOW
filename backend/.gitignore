@@ -6,3 +6,5 @@ reports/*.txt
 reports/*.csv
 logs/*.log
 config/gym-config.json
+.vercel
+.env*

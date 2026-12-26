@@ -116,7 +116,10 @@ export default function Login() {
             </button>
           </form>
 
-          <p className="text-small mt-16" style={{ marginBottom: 0 }}>
+          <p className="text-small mt-16" style={{ marginBottom: "6px" }}>
+            <Link to="/forgot-password">Forgot owner password?</Link>
+          </p>
+          <p className="text-small" style={{ marginBottom: 0 }}>
             New gym member? <Link to="/register">Create a member account</Link>
           </p>
         </div>
