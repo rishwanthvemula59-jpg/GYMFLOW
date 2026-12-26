@@ -269,44 +269,66 @@ async function updateProfile(req, res) {
 }
 
 /**
+ * Helper to find either a member by mobile or the admin/owner when mobile matches ADMIN_MOBILE.
+ */
+async function findUserForOtp(mobile) {
+  const cleanMobile = String(mobile || "").trim();
+  const envAdminMobile = (process.env.ADMIN_MOBILE || "").replace(/^\+91/, "").trim();
+
+  let user = await User.findOne({ mobile: cleanMobile });
+  if (!user && envAdminMobile && cleanMobile === envAdminMobile) {
+    user = await User.findOne({ role: "admin" });
+  }
+  return user;
+}
+
+/**
  * POST /api/auth/forgot-password
- * Sends a 6-digit OTP to the owner's mobile number configured in .env (ADMIN_MOBILE).
+ * Sends a 6-digit OTP to any registered user's (member or owner) 10-digit mobile number.
  */
 async function forgotPassword(req, res) {
   try {
-    const ownerMobile = (process.env.ADMIN_MOBILE || process.env.TWILIO_PHONE_NUMBER || "").trim();
-    if (!ownerMobile) {
-      return res.status(503).json({
+    const { mobile } = req.body;
+
+    if (!isValidMobile(mobile)) {
+      return res.status(400).json({
         success: false,
-        message: "ADMIN_MOBILE is not configured in backend/.env.",
+        message: "Please enter a valid 10-digit mobile number.",
       });
     }
 
-    const admin = await User.findOne({ role: "admin" });
-    if (!admin) {
+    const user = await findUserForOtp(mobile);
+    if (!user) {
       return res.status(404).json({
         success: false,
-        message: "Owner/Admin account not found.",
+        message: "No account found with this mobile number.",
+      });
+    }
+
+    if (!user.isActive) {
+      return res.status(403).json({
+        success: false,
+        message: "Your account is inactive. Please contact the gym administrator.",
       });
     }
 
     const otp = String(Math.floor(100000 + Math.random() * 900000));
-    admin.resetOtpHash = await bcrypt.hash(otp, 10);
-    admin.resetOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
-    await admin.save();
+    user.resetOtpHash = await bcrypt.hash(otp, 10);
+    user.resetOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    await user.save();
 
     await sendTwilioSms(
-      ownerMobile,
-      `Your GymFlow Owner password reset OTP is ${otp}. Valid for 10 minutes.`
+      mobile.trim(),
+      `Your GymFlow password reset OTP is ${otp}. Valid for 10 minutes.`
     );
 
     if (process.env.TWILIO_TEMPLATE_BODY) {
-      console.log(`[TWILIO] Owner OTP (${ownerMobile}): ${otp}`);
+      console.log(`[TWILIO] OTP for ${mobile.trim()}: ${otp}`);
     }
 
     return res.status(200).json({
       success: true,
-      message: "OTP sent to the owner's configured mobile number.",
+      message: "OTP sent to your registered mobile number.",
     });
   } catch (error) {
     console.error("Forgot password error:", error.message);
@@ -319,11 +341,18 @@ async function forgotPassword(req, res) {
 
 /**
  * POST /api/auth/reset-password
- * Verifies the 6-digit OTP and updates the Owner/Admin password.
+ * Verifies the 6-digit OTP for the given mobile number and updates the password.
  */
 async function resetPassword(req, res) {
   try {
-    const { otp, newPassword, confirmPassword } = req.body;
+    const { mobile, otp, newPassword, confirmPassword } = req.body;
+
+    if (!isValidMobile(mobile)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid 10-digit mobile number.",
+      });
+    }
 
     if (!otp || !/^[0-9]{6}$/.test(String(otp).trim())) {
       return res.status(400).json({
@@ -346,22 +375,22 @@ async function resetPassword(req, res) {
       });
     }
 
-    const admin = await User.findOne({ role: "admin" });
-    if (!admin || !admin.resetOtpHash || !admin.resetOtpExpiresAt) {
+    const user = await findUserForOtp(mobile);
+    if (!user || !user.resetOtpHash || !user.resetOtpExpiresAt) {
       return res.status(400).json({
         success: false,
         message: "No active OTP request found. Please request a new OTP.",
       });
     }
 
-    if (new Date() > new Date(admin.resetOtpExpiresAt)) {
+    if (new Date() > new Date(user.resetOtpExpiresAt)) {
       return res.status(400).json({
         success: false,
         message: "OTP has expired. Please request a new OTP.",
       });
     }
 
-    const isOtpValid = await bcrypt.compare(String(otp).trim(), admin.resetOtpHash);
+    const isOtpValid = await bcrypt.compare(String(otp).trim(), user.resetOtpHash);
     if (!isOtpValid) {
       return res.status(400).json({
         success: false,
@@ -369,14 +398,14 @@ async function resetPassword(req, res) {
       });
     }
 
-    admin.password = await bcrypt.hash(newPassword, 10);
-    admin.resetOtpHash = null;
-    admin.resetOtpExpiresAt = null;
-    await admin.save();
+    user.password = await bcrypt.hash(newPassword, 10);
+    user.resetOtpHash = null;
+    user.resetOtpExpiresAt = null;
+    await user.save();
 
     return res.status(200).json({
       success: true,
-      message: "Owner password reset successful. You can now log in.",
+      message: "Password reset successful. You can now log in.",
     });
   } catch (error) {
     console.error("Reset password error:", error.message);

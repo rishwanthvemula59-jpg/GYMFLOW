@@ -7,6 +7,7 @@ export default function ForgotPassword() {
   const navigate = useNavigate();
 
   const [step, setStep] = useState(1);
+  const [mobile, setMobile] = useState("");
   const [otp, setOtp] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -19,10 +20,17 @@ export default function ForgotPassword() {
     e.preventDefault();
     setError("");
     setSuccess("");
+
+    if (!/^[0-9]{10}$/.test(mobile.trim())) {
+      setError("Please enter a valid 10-digit mobile number.");
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await apiRequest("/api/auth/forgot-password", {
         method: "POST",
+        body: JSON.stringify({ mobile: mobile.trim() }),
       });
       setSuccess(res.message);
       setStep(2);
@@ -56,6 +64,7 @@ export default function ForgotPassword() {
       const res = await apiRequest("/api/auth/reset-password", {
         method: "POST",
         body: JSON.stringify({
+          mobile: mobile.trim(),
           otp: otp.trim(),
           newPassword,
           confirmPassword,
@@ -85,11 +94,11 @@ export default function ForgotPassword() {
 
       <main className="public-main">
         <div className="card auth-card">
-          <h1>Reset Owner Password</h1>
+          <h1>Reset Password</h1>
           <p className="text-small">
             {step === 1
-              ? "Send a 6-digit verification OTP to the owner's mobile number configured in .env."
-              : "Enter the 6-digit OTP and set a new password for the owner account."}
+              ? "Enter your registered 10-digit mobile number (Member or Owner) to receive an OTP."
+              : "Enter the 6-digit OTP and set a new password."}
           </p>
 
           <ErrorMessage message={error} />
@@ -97,13 +106,28 @@ export default function ForgotPassword() {
 
           {step === 1 ? (
             <form onSubmit={handleSendOtp}>
+              <div className="form-group">
+                <label className="form-label" htmlFor="fp-mobile">
+                  Registered Mobile Number
+                </label>
+                <input
+                  id="fp-mobile"
+                  type="tel"
+                  className="form-control"
+                  maxLength={10}
+                  value={mobile}
+                  onChange={(e) => setMobile(e.target.value)}
+                  placeholder="9876543210"
+                  required
+                />
+              </div>
               <button
                 type="submit"
                 className="btn btn-primary"
                 style={{ width: "100%" }}
                 disabled={submitting}
               >
-                {submitting ? "Sending OTP..." : "Send OTP to Owner Mobile"}
+                {submitting ? "Sending OTP..." : "Send OTP via SMS"}
               </button>
             </form>
           ) : (
@@ -154,14 +178,27 @@ export default function ForgotPassword() {
                 />
               </div>
 
-              <button
-                type="submit"
-                className="btn btn-primary"
-                style={{ width: "100%" }}
-                disabled={submitting}
-              >
-                {submitting ? "Resetting..." : "Reset Owner Password"}
-              </button>
+              <div style={{ display: "flex", gap: "8px" }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    setStep(1);
+                    setError("");
+                    setSuccess("");
+                  }}
+                >
+                  Change Mobile
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  style={{ flex: 1 }}
+                  disabled={submitting}
+                >
+                  {submitting ? "Resetting..." : "Reset Password"}
+                </button>
+              </div>
             </form>
           )}
         </div>
