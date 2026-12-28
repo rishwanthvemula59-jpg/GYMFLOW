@@ -40,6 +40,22 @@ async function initSqlite() {
     );
   `);
 
+  const countRow = await dbInstance.get("SELECT COUNT(*) AS count FROM plans");
+  if (countRow && countRow.count === 0) {
+    const defaultPlans = [
+      ["Monthly", 30, 1000, "Standard 30-day full gym access membership."],
+      ["Quarterly", 90, 2500, "90-day gym membership with savings over monthly billing."],
+      ["Half-Yearly", 180, 4500, "180-day mid-year fitness plan for consistent members."],
+      ["Annual", 365, 8000, "365-day full-year gym membership at the best value."],
+    ];
+    for (const [name, days, price, desc] of defaultPlans) {
+      await dbInstance.run(
+        "INSERT INTO plans (plan_name, duration_days, price, description, is_active) VALUES (?, ?, ?, ?, 1)",
+        [name, days, price, desc]
+      );
+    }
+  }
+
   console.log("Connected to SQLite database:", DB_PATH);
   return dbInstance;
 }
