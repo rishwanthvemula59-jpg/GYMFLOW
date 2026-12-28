@@ -1,7 +1,5 @@
 const path = require("path");
 const fs = require("fs");
-const sqlite3 = require("sqlite3");
-const { open } = require("sqlite");
 
 const DB_DIR = process.env.VERCEL
   ? path.join("/tmp", "gymflow-db")
@@ -153,6 +151,9 @@ async function initSqlite() {
     if (!fs.existsSync(DB_DIR)) {
       fs.mkdirSync(DB_DIR, { recursive: true });
     }
+
+    const sqlite3 = require("sqlite3");
+    const { open } = require("sqlite");
 
     dbInstance = await open({
       filename: DB_PATH,
