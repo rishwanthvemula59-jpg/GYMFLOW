@@ -2,7 +2,6 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const { isValidEmail, isValidMobile } = require("../utils/validators");
-const { sendEmail } = require("../utils/sendEmail");
 
 function sanitizeUser(user) {
   return {
@@ -303,15 +302,9 @@ async function forgotPassword(req, res) {
     user.resetOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
     await user.save();
 
-    await sendEmail({
-      to: user.email,
-      subject: "GymFlow — Password Reset OTP",
-      text: `Hello ${user.name},\n\nYour GymFlow password reset OTP is: ${otp}\n\nThis OTP is valid for 10 minutes. If you did not request this, please ignore this email.`,
-    });
-
-    return res.status(200).json({
-      success: true,
-      message: "OTP sent to your registered email address.",
+    return res.status(501).json({
+      success: false,
+      message: "Password reset via email is disabled.",
     });
   } catch (error) {
     console.error("Forgot password error:", error.message);
